@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LSPosed 读取这个数组作为推荐作用域，安装后自动勾选，不用手动搜包名 -->
+    <array name="xposedscope">
+        <item>com.android.deskclock</item>
+    </array>
+    <string name="module_label">HyperOS4闹钟Ext</string>
+</resources>
