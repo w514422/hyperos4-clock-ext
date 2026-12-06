@@ -1,4 +1,4 @@
-package io.github.w514422.hyperos4clockext;
+package io.github.clockext.hyperos4alarm;
 
 import android.content.ContentResolver;
 import android.content.Context;

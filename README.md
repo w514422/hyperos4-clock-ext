@@ -1,6 +1,8 @@
 # HyperOS4 闹钟 Ext
 
-小米澎湃 OS（HyperOS 4）自带时钟 / 闹钟的「重复」页扩展，在官方「自定义」同一张卡片里新增两种周期规则：
+包名 `io.github.clockext.hyperos4alarm`，versionCode 1 / versionName 1.0。
+
+小米澎湃 OS（HyperOS 4）自带时钟 / 闹钟的「重复」页扩展，在官方「自定义」同一张卡片里新增三种周期规则：
 
 - **自定义按月**：指定每月某一天（含 29 / 30 / 31 日的月末回退处理）
 - **大小周制（本周休周日）**
@@ -21,10 +23,12 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/w514422/io.github.w514422.hyperos4clockext/releases) 下载最新 APK 安装。
+1. 从 [Releases](https://github.com/w514422/hyperos4-clock-ext/releases) 下载最新 APK 安装。
 2. 打开 LSPosed → 模块 → 启用「HyperOS4闹钟Ext」。
 3. 作用域已预填 `com.android.deskclock`，确认勾选后强制停止时钟（或重启手机）。
 4. 打开时钟 → 新建/编辑闹钟 → 点「重复」，即可看到新增的三个选项。
+
+> 从旧包名 `io.github.w514422.hyperos4clockext` 升级：两者是不同的模块，安装新版后在 LSPosed 里停用并卸载旧版，避免同时 Hook 时钟。
 
 ## 功能说明
 

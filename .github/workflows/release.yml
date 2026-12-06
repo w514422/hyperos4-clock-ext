@@ -1,0 +1,25 @@
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 还原已签名 APK
+        run: |
+          mkdir -p out
+          base64 -d ci/HyperOS4ClockExt-1.0.apk.b64 > out/HyperOS4ClockExt-1.0.apk
+          sha256sum out/HyperOS4ClockExt-1.0.apk
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create 1-1.0 out/HyperOS4ClockExt-1.0.apk \
+            --title "HyperOS4闹钟Ext 1.0" \
+            --notes "包名 io.github.clockext.hyperos4alarm，versionCode 1 / versionName 1.0。自定义按月、大小周制（休周日 / 休周六日）三种重复规则，支持多选批量改重复。"

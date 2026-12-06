@@ -1,6 +1,5 @@
-package io.github.w514422.hyperos4clockext;
+package io.github.clockext.hyperos4alarm;
 
-import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -16,22 +15,14 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.Calendar;
-import java.util.LinkedHashSet;
-import java.util.Set;
 
-/** 月视图多选日历，纯代码构建，不依赖宿主资源。 */
-public final class PickerDialog {
-
-    public interface Callback {
-        void onConfirm(Set<Integer> days);
-    }
+/** 大小周预览：只展示，不可编辑，可翻月翻年。 */
+public final class AltPreviewDialog {
 
     private final Context mContext;
-    private final Set<Integer> mSelected = new LinkedHashSet<>();
-    private final Callback mCallback;
+    private final int mMask;
     private final Dialog mDialog;
 
     private int mYear;
@@ -44,13 +35,11 @@ public final class PickerDialog {
     private int mColorText;
     private int mColorSub;
     private int mColorAccent;
+    private int mColorRing;
 
-    private PickerDialog(Context context, Set<Integer> initial, Callback callback) {
-        this.mContext = context;
-        this.mCallback = callback;
-        if (initial != null) {
-            mSelected.addAll(initial);
-        }
+    private AltPreviewDialog(Context context, int mask) {
+        mContext = context;
+        mMask = mask;
         Calendar now = Calendar.getInstance();
         mYear = now.get(Calendar.YEAR);
         mMonth = now.get(Calendar.MONTH);
@@ -60,15 +49,17 @@ public final class PickerDialog {
         mColorText = mNight ? 0xFFFFFFFF : 0xFF1A1A1A;
         mColorSub = mNight ? 0x99FFFFFF : 0x66000000;
         mColorAccent = mNight ? 0xFF4C8DFF : 0xFF2F6BFF;
+        mColorRing = mNight ? 0x33FFFFFF : 0x0F000000;
         mDialog = new Dialog(context);
     }
 
-    public static void show(Context context, Set<Integer> initial, Callback callback) {
+    public static void show(Context context, int mask) {
+        if (!RepeatCore.isAlt(mask)) {
+            return;
+        }
         try {
-            PickerDialog picker = new PickerDialog(context, initial, callback);
-            picker.init();
-        } catch (Throwable t) {
-            Toast.makeText(context, "月视图打开失败：" + t, Toast.LENGTH_SHORT).show();
+            new AltPreviewDialog(context, mask).init();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -81,16 +72,16 @@ public final class PickerDialog {
         bg.setCornerRadius(dp(24));
         root.setBackground(bg);
 
-        TextView title = text("自定义按月", 18, mColorText, true);
-        root.addView(title);
-
-        TextView subtitle = text("选择每月需要响铃的日期，可跨月翻看", 13, mColorSub, false);
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+        root.addView(text("大小周制", 18, mColorText, true));
+        TextView desc = text(RepeatCore.bigThisWeek(mMask)
+                ? "本周休周六、日，下一周只休周日，单双周交替；蓝点为响铃日"
+                : "本周六上班，下一周休周六、日，单双周交替；蓝点为响铃日",
+                13, mColorSub, false);
+        LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = dp(4);
-        root.addView(subtitle, subLp);
+        descLp.topMargin = dp(4);
+        root.addView(desc, descLp);
 
-        // 月份切换
         LinearLayout header = new LinearLayout(mContext);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -99,12 +90,17 @@ public final class PickerDialog {
         headerLp.topMargin = dp(10);
         root.addView(header, headerLp);
 
-        TextView prev = text("‹", 26, mColorSub, false);
-        prev.setGravity(Gravity.CENTER);
-        prev.setPadding(dp(12), 0, dp(12), 0);
-        prev.setOnClickListener(new View.OnClickListener() {
+        header.addView(nav("‹‹", new Runnable() {
             @Override
-            public void onClick(View v) {
+            public void run() {
+                mYear--;
+                refresh();
+            }
+        }), new LinearLayout.LayoutParams(dp(44), dp(48)));
+
+        header.addView(nav("‹", new Runnable() {
+            @Override
+            public void run() {
                 if (mMonth == 0) {
                     mMonth = 11;
                     mYear--;
@@ -113,19 +109,15 @@ public final class PickerDialog {
                 }
                 refresh();
             }
-        });
-        header.addView(prev, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }), new LinearLayout.LayoutParams(dp(40), dp(48)));
 
         mMonthLabel = text("", 16, mColorText, true);
         mMonthLabel.setGravity(Gravity.CENTER);
         header.addView(mMonthLabel, new LinearLayout.LayoutParams(0, dp(48), 1f));
 
-        TextView next = text("›", 26, mColorSub, false);
-        next.setGravity(Gravity.CENTER);
-        next.setPadding(dp(12), 0, dp(12), 0);
-        next.setOnClickListener(new View.OnClickListener() {
+        header.addView(nav("›", new Runnable() {
             @Override
-            public void onClick(View v) {
+            public void run() {
                 if (mMonth == 11) {
                     mMonth = 0;
                     mYear++;
@@ -134,10 +126,16 @@ public final class PickerDialog {
                 }
                 refresh();
             }
-        });
-        header.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }), new LinearLayout.LayoutParams(dp(40), dp(48)));
 
-        // 星期表头
+        header.addView(nav("››", new Runnable() {
+            @Override
+            public void run() {
+                mYear++;
+                refresh();
+            }
+        }), new LinearLayout.LayoutParams(dp(44), dp(48)));
+
         LinearLayout week = new LinearLayout(mContext);
         week.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(week, new LinearLayout.LayoutParams(
@@ -149,63 +147,27 @@ public final class PickerDialog {
             week.addView(tv, new LinearLayout.LayoutParams(0, dp(32), 1f));
         }
 
-        // 日期网格
         mGrid = new LinearLayout(mContext);
         mGrid.setOrientation(LinearLayout.VERTICAL);
         root.addView(mGrid, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // 底部按钮
         LinearLayout footer = new LinearLayout(mContext);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams footerLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        footerLp.topMargin = dp(12);
+        footerLp.topMargin = dp(10);
         root.addView(footer, footerLp);
 
-        TextView clear = text("清空", 15, mColorSub, false);
-        clear.setPadding(dp(8), dp(10), dp(8), dp(10));
-        clear.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                mSelected.clear();
-                refresh();
-            }
-        });
-        footer.addView(clear, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        View spacer = new View(mContext);
-        footer.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-
-        TextView cancel = text("取消", 15, mColorSub, false);
-        cancel.setPadding(dp(16), dp(10), dp(16), dp(10));
-        cancel.setOnClickListener(new View.OnClickListener() {
+        TextView close = text("关闭", 15, mColorAccent, true);
+        close.setPadding(dp(16), dp(10), dp(8), dp(10));
+        close.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 mDialog.dismiss();
             }
         });
-        footer.addView(cancel, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        TextView ok = text("确定", 15, mColorAccent, true);
-        ok.setPadding(dp(16), dp(10), dp(8), dp(10));
-        ok.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (mSelected.isEmpty()) {
-                    Toast.makeText(mContext, "请至少选择一天", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (mCallback != null) {
-                    mCallback.onConfirm(new LinkedHashSet<>(mSelected));
-                }
-                mDialog.dismiss();
-            }
-        });
-        footer.addView(ok, new LinearLayout.LayoutParams(
+        footer.addView(close, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         mDialog.setContentView(root);
@@ -214,11 +176,23 @@ public final class PickerDialog {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setDimAmount(0.45f);
             DisplayMetrics metrics = mContext.getResources().getDisplayMetrics();
-            int width = Math.min(metrics.widthPixels - dp(40), dp(420));
-            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setLayout(Math.min(metrics.widthPixels - dp(40), dp(420)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         refresh();
         mDialog.show();
+    }
+
+    private TextView nav(String label, final Runnable action) {
+        TextView tv = text(label, label.length() > 1 ? 15 : 24, mColorSub, false);
+        tv.setGravity(Gravity.CENTER);
+        tv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                action.run();
+            }
+        });
+        return tv;
     }
 
     private void refresh() {
@@ -227,8 +201,7 @@ public final class PickerDialog {
 
         Calendar first = Calendar.getInstance();
         first.set(mYear, mMonth, 1);
-        int dow = first.get(Calendar.DAY_OF_WEEK);           // 周日=1 ... 周六=7
-        int leading = (dow + 5) % 7;                          // 周一为第一列
+        int leading = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7;
         int daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH);
 
         int day = 1 - leading;
@@ -238,34 +211,30 @@ public final class PickerDialog {
             mGrid.addView(line, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
             for (int col = 0; col < 7; col++, day++) {
-                LinearLayout cellWrap = new LinearLayout(mContext);
-                cellWrap.setGravity(Gravity.CENTER);
-                line.addView(cellWrap, new LinearLayout.LayoutParams(0, dp(44), 1f));
+                LinearLayout wrap = new LinearLayout(mContext);
+                wrap.setGravity(Gravity.CENTER);
+                line.addView(wrap, new LinearLayout.LayoutParams(0, dp(44), 1f));
                 if (day < 1 || day > daysInMonth) {
                     continue;
                 }
-                final int current = day;
-                TextView cell = text(String.valueOf(day), 15, mColorText, false);
+                boolean ring = RepeatCore.isRingDay(mMask, mYear, mMonth, day);
+                TextView cell = text(String.valueOf(day), 15,
+                        ring ? Color.WHITE : mColorText, false);
                 cell.setGravity(Gravity.CENTER);
                 cell.setWidth(dp(36));
                 cell.setHeight(dp(36));
-                if (mSelected.contains(current)) {
+                if (ring) {
                     GradientDrawable sel = new GradientDrawable();
                     sel.setShape(GradientDrawable.OVAL);
                     sel.setColor(mColorAccent);
                     cell.setBackground(sel);
-                    cell.setTextColor(Color.WHITE);
+                } else {
+                    GradientDrawable off = new GradientDrawable();
+                    off.setShape(GradientDrawable.OVAL);
+                    off.setColor(mColorRing);
+                    cell.setBackground(off);
                 }
-                cell.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (!mSelected.remove(current)) {
-                            mSelected.add(current);
-                        }
-                        refresh();
-                    }
-                });
-                cellWrap.addView(cell);
+                wrap.addView(cell);
             }
         }
     }
